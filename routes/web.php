@@ -181,6 +181,7 @@ Route::middleware(['auth', 'permission:dashboard.access'])
         });
         Route::middleware('permission:modules.view')->prefix('free-training')->name('free-training.')->group(function () {
             Route::get('/', [AdminFreeTrainingRegistrationController::class, 'index'])->name('index');
+            Route::get('/export', [AdminFreeTrainingRegistrationController::class, 'export'])->name('export');
             Route::get('/{reference}', [AdminFreeTrainingRegistrationController::class, 'show'])->name('show');
         });
         Route::middleware('permission:modules.view')->prefix('insights')->name('insights.')->group(function () {

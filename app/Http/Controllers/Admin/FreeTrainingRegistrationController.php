@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\FreeTrainingRegistrationService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class FreeTrainingRegistrationController extends Controller
@@ -14,11 +16,20 @@ class FreeTrainingRegistrationController extends Controller
     ) {
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('admin.free-training.index', [
-            'workspace' => $this->freeTrainingRegistrationService->getAdminWorkspace(),
+            'workspace' => $this->freeTrainingRegistrationService->getAdminWorkspace(
+                $request->query('program'),
+            ),
         ]);
+    }
+
+    public function export(Request $request): Response
+    {
+        return $this->freeTrainingRegistrationService->exportRegistrations(
+            $request->query('program'),
+        );
     }
 
     public function show(string $reference): View|RedirectResponse

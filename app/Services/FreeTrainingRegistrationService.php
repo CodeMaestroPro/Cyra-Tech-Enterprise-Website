@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Mail\FreeTrainingRegistrationSubmitted;
 use App\Models\FreeTrainingRegistration;
 use App\Repositories\FreeTrainingRegistrationRepository;
+use App\Support\SimpleTablePdf;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -173,9 +176,65 @@ class FreeTrainingRegistrationService extends BaseService
     /**
      * @return array<string, mixed>
      */
-    public function getAdminWorkspace(): array
+    public function getAdminWorkspace(?string $program = null): array
     {
-        $registrations = $this->freeTrainingRegistrationRepository
+        $program = $this->normalizeProgramFilter($program);
+        $formatted = $this->formattedRegistrations();
+        $visible = $this->filterRegistrations($formatted, $program);
+        $programs = $this->adminProgramFilters($formatted);
+
+        return [
+            'description' => 'Filter applicants by course, or choose All courses, then download that list as a PDF.',
+            'active_program' => $program,
+            'active_program_label' => $program ? ($this->getProgramOptions()[$program] ?? null) : null,
+            'programs' => $programs,
+            'all_url' => route('admin.free-training.index'),
+            'export_url' => route('admin.free-training.export', array_filter(['program' => $program])),
+            'summary' => [
+                'total' => $formatted->count(),
+                'registered' => $formatted->where('status', 'registered')->count(),
+                'filtered' => $visible->count(),
+                'by_program' => collect($programs)->mapWithKeys(
+                    fn (array $item) => [$item['slug'] => $item['count']],
+                )->all(),
+            ],
+            'registrations' => $visible->all(),
+        ];
+    }
+
+    public function exportRegistrations(?string $program = null): Response
+    {
+        $program = $this->normalizeProgramFilter($program);
+        $rows = $this->filterRegistrations($this->formattedRegistrations(), $program);
+        $courseLabel = $program
+            ? ($this->getProgramOptions()[$program] ?? 'Course')
+            : 'All courses';
+        $filename = 'free-training-'.Str::slug($courseLabel).'-'.now()->format('Y-m-d').'.pdf';
+
+        return (new SimpleTablePdf)->download(
+            $filename,
+            'Cyra-Tech Free Training Applicants',
+            $courseLabel.' · '.$rows->count().' applicant'.($rows->count() === 1 ? '' : 's').' · '.now()->format('F j, Y'),
+            ['Ref', 'Name', 'Email', 'Phone', 'Course', 'Skill', 'Location', 'Registered'],
+            $rows->map(fn (array $registration): array => [
+                $registration['reference'] ?? '',
+                $registration['name'] ?? '',
+                $registration['email'] ?? '',
+                $registration['phone'] ?? '',
+                $registration['program_label'] ?? '',
+                $registration['skill_level_label'] ?? '',
+                $registration['location'] ?? '',
+                $registration['registered_at'] ?? '',
+            ])->all(),
+        );
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function formattedRegistrations(): Collection
+    {
+        return $this->freeTrainingRegistrationRepository
             ->getAllOrdered()
             ->map(fn (FreeTrainingRegistration $registration) => array_merge(
                 $this->formatRegistration($registration),
@@ -184,24 +243,50 @@ class FreeTrainingRegistrationService extends BaseService
                     'show_url' => route('admin.free-training.show', $registration->reference),
                 ],
             ))
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $registrations
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function filterRegistrations(Collection $registrations, ?string $program): Collection
+    {
+        if ($program === null) {
+            return $registrations->values();
+        }
+
+        return $registrations
+            ->where('program', $program)
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $registrations
+     * @return array<int, array<string, mixed>>
+     */
+    private function adminProgramFilters(Collection $registrations): array
+    {
+        return collect($this->getPrograms())
+            ->map(fn (array $program): array => [
+                'slug' => $program['slug'],
+                'label' => $program['label'],
+                'count' => $registrations->where('program', $program['slug'])->count(),
+                'filter_url' => route('admin.free-training.index', ['program' => $program['slug']]),
+            ])
             ->values()
             ->all();
+    }
 
-        $byProgram = collect($this->getPrograms())
-            ->mapWithKeys(fn (array $program) => [
-                $program['slug'] => collect($registrations)->where('program', $program['slug'])->count(),
-            ])
-            ->all();
+    private function normalizeProgramFilter(?string $program): ?string
+    {
+        $slug = Str::lower(trim((string) $program));
 
-        return [
-            'description' => 'Review free training onboardings submitted from the public academy form.',
-            'summary' => [
-                'total' => count($registrations),
-                'registered' => collect($registrations)->where('status', 'registered')->count(),
-                'by_program' => $byProgram,
-            ],
-            'registrations' => $registrations,
-        ];
+        if ($slug === '' || ! array_key_exists($slug, $this->getProgramOptions())) {
+            return null;
+        }
+
+        return $slug;
     }
 
     /**

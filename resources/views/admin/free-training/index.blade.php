@@ -3,17 +3,31 @@
 @section('title', 'Free Training')
 
 @section('content')
+    @php
+        $activeProgram = $workspace['active_program'] ?? null;
+        $activeProgramLabel = $workspace['active_program_label'] ?? null;
+        $programs = $workspace['programs'] ?? [];
+        $filterClass = 'inline-flex items-center rounded-full border px-3 py-1.5 text-sm font-medium transition-colors';
+        $filterActive = 'border-cyra-primary bg-cyra-primary/15 text-cyra-accent';
+        $filterIdle = 'border-cyra-border bg-cyra-surface text-cyra-muted hover:border-cyra-primary/50 hover:text-cyra-text';
+    @endphp
+
     <x-ui.breadcrumb :items="[
         ['label' => 'Admin', 'href' => route('admin.dashboard')],
         ['label' => 'Free Training'],
     ]" class="mb-6" />
 
-    <x-ui.section-heading
-        eyebrow="People"
-        title="Free Training"
-        description="{{ $workspace['description'] }}"
-        class="cyra-section-heading"
-    />
+    <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <x-ui.section-heading
+            eyebrow="People"
+            title="Free Training"
+            description="{{ $workspace['description'] }}"
+            class="cyra-section-heading !mb-0"
+        />
+        <x-ui.button href="{{ $workspace['export_url'] }}" variant="primary" size="sm">
+            Download {{ $activeProgramLabel ?: 'all courses' }} PDF
+        </x-ui.button>
+    </div>
 
     @if (session('success'))
         <x-ui.alert variant="success" class="mb-6">{{ session('success') }}</x-ui.alert>
@@ -24,14 +38,31 @@
     @endif
 
     <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <x-ui.metric-card label="Total Enrolled" :value="(string) $workspace['summary']['total']" accent="text-cyra-accent" />
-        <x-ui.metric-card label="Software Dev" :value="(string) ($workspace['summary']['by_program']['software-development'] ?? 0)" accent="text-cyra-success" />
-        <x-ui.metric-card label="AI Automation" :value="(string) ($workspace['summary']['by_program']['ai-automation'] ?? 0)" accent="text-cyra-success" />
-        <x-ui.metric-card label="Data Analysis" :value="(string) ($workspace['summary']['by_program']['data-analysis'] ?? 0)" accent="text-cyra-success" />
-        <x-ui.metric-card label="Cyber Security" :value="(string) ($workspace['summary']['by_program']['cyber-security'] ?? 0)" accent="text-cyra-success" />
+        <a href="{{ $workspace['all_url'] }}" class="block rounded-xl focus-visible:outline-none {{ $activeProgram === null ? 'ring-2 ring-cyra-primary' : '' }}">
+            <x-ui.metric-card label="Total Enrolled" :value="(string) $workspace['summary']['total']" accent="text-cyra-accent" />
+        </a>
+        @foreach ($programs as $program)
+            <a href="{{ $program['filter_url'] }}" class="block rounded-xl focus-visible:outline-none {{ $activeProgram === $program['slug'] ? 'ring-2 ring-cyra-primary' : '' }}">
+                <x-ui.metric-card :label="$program['label']" :value="(string) $program['count']" accent="text-cyra-success" />
+            </a>
+        @endforeach
     </div>
 
-    <x-ui.card title="Free Training Intake" description="Everyone who onboarded for a free Cyra-Tech course.">
+    <div class="mb-4 flex flex-wrap gap-2">
+        <a href="{{ $workspace['all_url'] }}" class="{{ $filterClass }} {{ $activeProgram === null ? $filterActive : $filterIdle }}">
+            All courses ({{ $workspace['summary']['total'] }})
+        </a>
+        @foreach ($programs as $program)
+            <a href="{{ $program['filter_url'] }}" class="{{ $filterClass }} {{ $activeProgram === $program['slug'] ? $filterActive : $filterIdle }}">
+                {{ $program['label'] }} ({{ $program['count'] }})
+            </a>
+        @endforeach
+    </div>
+
+    <x-ui.card
+        title="{{ $activeProgramLabel ? $activeProgramLabel.' applicants' : 'Free Training Intake' }}"
+        description="{{ $activeProgramLabel ? 'People who applied for '.$activeProgramLabel.'.' : 'Everyone who onboarded for a free Cyra-Tech course.' }}"
+    >
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-cyra-border text-sm">
                 <thead>
@@ -68,7 +99,11 @@
                     @empty
                         <tr>
                             <td colspan="6" class="px-4 py-10 text-center text-cyra-muted">
-                                No free training registrations yet.
+                                @if ($activeProgramLabel)
+                                    No applications for {{ $activeProgramLabel }} yet.
+                                @else
+                                    No free training registrations yet.
+                                @endif
                             </td>
                         </tr>
                     @endforelse
