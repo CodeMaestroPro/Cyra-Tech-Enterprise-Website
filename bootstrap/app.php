@@ -11,6 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            \Illuminate\Support\Facades\Route::middleware('web')
+                ->group(base_path('routes/summit.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->validateCsrfTokens(except: [
