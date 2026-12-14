@@ -45,7 +45,7 @@ use App\Http\Controllers\Web\HomepageController;
 use App\Http\Controllers\Web\InitializationController;
 use App\Http\Controllers\Web\InnovationLabController;
 use App\Http\Controllers\Web\IndustriesController;
-use App\Http\Controllers\Web\LeadershipController;
+// use App\Http\Controllers\Web\LeadershipController;
 use App\Http\Controllers\Web\NewsletterController;
 use App\Http\Controllers\Web\PortfolioController;
 use App\Http\Controllers\Web\ProductsController;
@@ -61,7 +61,7 @@ Route::redirect('/about/values', '/about#values')->name('about.values');
 Route::redirect('/about/history', '/about#history')->name('about.history');
 Route::redirect('/about/why-choose-us', '/about#why-choose-us')->name('about.why-choose-us');
 
-Route::get('/leadership', LeadershipController::class)->name('leadership');
+// Route::get('/leadership', LeadershipController::class)->name('leadership');
 
 Route::get('/solutions', [SolutionsController::class, 'index'])->name('solutions');
 Route::get('/solutions/{slug}', [SolutionsController::class, 'show'])->name('solutions.show');
