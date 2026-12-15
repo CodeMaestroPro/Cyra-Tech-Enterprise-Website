@@ -39,7 +39,8 @@ class SummitRegistrationController extends Controller
             'declaration' => ['required', 'accepted'],
         ]);
 
-        $data['reference'] = 'SUMMIT-2026-'.Str::upper((string) Str::uuid());
+        // The reference column allows 40 characters; prefix plus ULID uses 37.
+        $data['reference'] = 'FORUM-2026-'.(string) Str::ulid();
         $registration = SummitRegistration::create($data);
 
         return redirect()->route('summit')->with('summit_success',
