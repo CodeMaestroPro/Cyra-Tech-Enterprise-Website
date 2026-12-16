@@ -68,7 +68,10 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center justify-between gap-4 xl:justify-end">
+                        <div class="flex flex-wrap items-center justify-between gap-4 xl:justify-end">
+                            @if ($user?->hasPermission('dashboard.access') && $user?->hasPermission('modules.view'))
+                                <a href="{{ route('admin.forum.index') }}" class="text-sm font-medium text-cyra-accent underline" @if(request()->routeIs('admin.forum.*')) aria-current="page" @endif>Forum Registrations</a>
+                            @endif
                             <div class="hidden text-right text-sm text-cyra-muted lg:block">
                                 {{ now()->format('l, F j, Y | h:i A T') }}
                             </div>
